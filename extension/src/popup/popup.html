@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ArtKingBit Extension</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <h1>ArtKingBit</h1>
+      <div class="meta">v<span id="version">-</span></div>
+      <button id="ping-btn" class="btn">Ping background</button>
+      <pre id="output" class="output"></pre>
+    </div>
+
+    <!-- The build should emit popup.js from popup/index.ts next to this HTML output. -->
+    <script src="./popup.js"></script>
+  </body>
+</html>
