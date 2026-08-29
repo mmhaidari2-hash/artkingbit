@@ -1,6 +1,7 @@
 const path = require('path');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const HtmlWebpackPlugin = require('html-webpack-plugin');
 
 module.exports = (env, argv) => {
   const mode = argv && argv.mode ? argv.mode : 'production';
@@ -29,16 +30,27 @@ module.exports = (env, argv) => {
         {
           test: /\.css$/,
           use: [MiniCssExtractPlugin.loader, 'css-loader']
+        },
+        {
+          test: /\.(png|jpg|jpeg|gif|svg)$/i,
+          type: 'asset/resource',
+          generator: {
+            filename: 'icons/[name][ext]'
+          }
         }
       ]
     },
     plugins: [
       new MiniCssExtractPlugin({ filename: 'popup.css' }),
+      new HtmlWebpackPlugin({
+        filename: 'popup.html',
+        template: path.resolve(__dirname, 'src/popup/popup.html'),
+        chunks: ['popup']
+      }),
       new CopyWebpackPlugin({
         patterns: [
-          { from: path.resolve(__dirname, 'src/popup/popup.html'), to: path.resolve(__dirname, 'dist/popup.html') },
           { from: path.resolve(__dirname, 'manifest.json'), to: path.resolve(__dirname, 'dist/manifest.json') },
-          // copy icons if present (noErrorOnMissing prevents failure)
+          // copy any icons that are not imported by webpack
           { from: path.resolve(__dirname, 'src/popup/icons'), to: path.resolve(__dirname, 'dist/icons'), noErrorOnMissing: true }
         ]
       })
