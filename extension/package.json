@@ -1,0 +1,27 @@
+{
+  "name": "artkingbit-extension",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "icons": "node scripts/generate-icons.js",
+    "build:chrome": "npm run icons && webpack --config webpack.config.js --mode production",
+    "build:dev": "npm run icons && webpack --config webpack.config.js --mode development --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.16.0",
+    "@types/chrome": "^0.0.190",
+    "copy-webpack-plugin": "^11.0.0",
+    "css-loader": "^6.8.1",
+    "eslint": "^9.16.0",
+    "globals": "^15.14.0",
+    "html-webpack-plugin": "^5.5.0",
+    "mini-css-extract-plugin": "^2.7.6",
+    "ts-loader": "^9.4.2",
+    "typescript": "^5.4.2",
+    "typescript-eslint": "^8.68.0",
+    "webpack": "^5.88.0",
+    "webpack-cli": "^5.1.4"
+  }
+}

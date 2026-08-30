@@ -1,0 +1,566 @@
+openapi: 3.0.3
+info:
+  title: ArtKingBit API
+  version: 0.1.0
+  description: >
+    Marketplace and AI valuation API. Browser clients should send a Bearer token
+    from `/auth/login` or `/web3/siwe-verify`. Stripe webhooks are verified by
+    signature, not by this scheme.
+servers:
+  - url: http://localhost:4000
+    description: Local development
+tags:
+  - name: Meta
+  - name: Auth
+  - name: Web3
+  - name: Artworks
+  - name: MysteryBoxes
+  - name: Transactions
+  - name: Payments
+  - name: AI
+
+paths:
+  /:
+    get:
+      tags: [Meta]
+      summary: Service identity
+      responses:
+        '200':
+          description: Name and version
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+
+  /health:
+    get:
+      tags: [Meta]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Process is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ok }
+                  uptime: { type: number }
+
+  /auth/signup:
+    post:
+      tags: [Auth]
+      summary: Register with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Supabase signup payload
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Supabase session
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current caller
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: User attached by the auth middleware
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /web3/nonce:
+    get:
+      tags: [Web3]
+      summary: Issue a single-use SIWE nonce
+      responses:
+        '200':
+          description: Fresh nonce; Cache-Control is no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nonce]
+                properties:
+                  nonce: { type: string, minLength: 8 }
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /web3/siwe-verify:
+    post:
+      tags: [Web3]
+      summary: Verify a SIWE signature and issue a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiweVerify' }
+      responses:
+        '200':
+          description: Session token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /web3/verify-signature:
+    post:
+      tags: [Web3]
+      summary: Recover a signer (not a login)
+      description: Stateless check. There is no nonce, so the result must not be treated as authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifySignature' }
+      responses:
+        '200':
+          description: Recovered address
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /artworks:
+    get:
+      tags: [Artworks]
+      summary: List artworks
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  artworks:
+                    type: array
+                    items: { $ref: '#/components/schemas/Artwork' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [Artworks]
+      summary: Create an artwork
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArtworkCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  artwork: { $ref: '#/components/schemas/Artwork' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /mystery-boxes:
+    get:
+      tags: [MysteryBoxes]
+      summary: List mystery boxes
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  boxes:
+                    type: array
+                    items: { $ref: '#/components/schemas/MysteryBox' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [MysteryBoxes]
+      summary: Create a mystery box
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MysteryBoxCreate' }
+      responses:
+        '201':
+          description: Created
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /transactions:
+    get:
+      tags: [Transactions]
+      summary: List the caller's transactions
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Newest first
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Transactions]
+      summary: Record a transaction
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionCreate' }
+      responses:
+        '201':
+          description: Created
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /payments/create-intent:
+    post:
+      tags: [Payments]
+      summary: Create a Stripe PaymentIntent
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentIntentCreate' }
+      responses:
+        '201':
+          description: Client secret for Stripe.js
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transaction_id: { type: string, format: uuid }
+                  client_secret: { type: string }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /payments/{transactionId}:
+    get:
+      tags: [Payments]
+      summary: Poll a payment
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: transactionId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Caller's transaction
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Stripe webhook
+      description: >
+        Must receive the raw body. Rate limiting skips this path so Stripe retries
+        are not dropped. Configure STRIPE_WEBHOOK_SECRET.
+      parameters:
+        - in: header
+          name: stripe-signature
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: Event accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /ai/valuate:
+    post:
+      tags: [AI]
+      summary: Queue an artwork valuation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AiSubmit' }
+      responses:
+        '202':
+          description: Job accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /ai/assess-quality:
+    post:
+      tags: [AI]
+      summary: Queue a quality assessment
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AiSubmit' }
+      responses:
+        '202':
+          description: Job accepted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /ai/jobs/{id}:
+    get:
+      tags: [AI]
+      summary: Job status
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Job row
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /ai/list:
+    get:
+      tags: [AI]
+      summary: List the caller's jobs
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Newest first
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Offset:
+      in: query
+      name: offset
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              message: { type: string }
+
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 128 }
+
+    SiweVerify:
+      type: object
+      required: [message, signature]
+      properties:
+        message: { type: string }
+        signature: { type: string }
+
+    VerifySignature:
+      type: object
+      required: [address, message, signature]
+      properties:
+        address: { type: string }
+        message: { type: string }
+        signature: { type: string }
+
+    Session:
+      type: object
+      properties:
+        token: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string }
+            address: { type: string }
+            role: { type: string }
+
+    ArtworkCreate:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        metadata: { type: object, additionalProperties: true }
+
+    Artwork:
+      allOf:
+        - { $ref: '#/components/schemas/ArtworkCreate' }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            creator_id: { type: string, nullable: true }
+            created_at: { type: string, format: date-time }
+
+    MysteryBoxCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        price: { type: number, minimum: 0 }
+        items: {}
+
+    MysteryBox:
+      allOf:
+        - { $ref: '#/components/schemas/MysteryBoxCreate' }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+
+    TransactionCreate:
+      type: object
+      required: [amount]
+      description: Exactly one of artwork_id or box_id is required.
+      properties:
+        artwork_id: { type: string, format: uuid, nullable: true }
+        box_id: { type: string, format: uuid, nullable: true }
+        amount: { type: number, minimum: 0 }
+        currency: { type: string, example: USD }
+        metadata: { type: object, additionalProperties: true }
+
+    PaymentIntentCreate:
+      type: object
+      required: [amount]
+      description: Exactly one of artwork_id or box_id is required. Amount must be positive.
+      properties:
+        artwork_id: { type: string, format: uuid, nullable: true }
+        box_id: { type: string, format: uuid, nullable: true }
+        amount: { type: number, minimum: 0, exclusiveMinimum: true }
+        currency: { type: string, example: usd }
+
+    AiSubmit:
+      type: object
+      required: [artwork]
+      properties:
+        artwork:
+          type: object
+          properties:
+            title: { type: string }
+            description: { type: string }
+            metadata: { type: object, additionalProperties: true }
+        model: { type: string, maxLength: 80 }
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid token, or SIWE nonce rejected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: Dependency is not configured or unreachable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

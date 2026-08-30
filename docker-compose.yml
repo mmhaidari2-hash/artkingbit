@@ -1,0 +1,76 @@
+# Local stack: Redis plus the API and the AI worker.
+#
+# Postgres is not included because the app targets Supabase-managed Postgres;
+# point SUPABASE_* at your project and apply backend/db/schema.sql there.
+#
+# Setup:
+#   cp backend/.env.example backend/.env   # then fill in your keys
+#   docker compose up --build
+#
+# The API and worker share one image, so the build happens once.
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Append-only persistence so queued jobs survive a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    # Not published by default: the API and worker reach Redis over this
+    # network, and binding 6379 on the host collides with any other Redis.
+    # Uncomment to poke at it with redis-cli from the host.
+    # ports:
+    #   - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  api:
+    build:
+      context: ./backend
+    image: artkingbit-backend:local
+    restart: unless-stopped
+    env_file:
+      # Optional so the stack still validates before you create it; the app
+      # fails fast with an actionable message if the keys are missing.
+      - path: ./backend/.env
+        required: false
+    environment:
+      # Overrides the .env value: inside the network Redis is reachable by
+      # service name, not on localhost.
+      REDIS_URL: redis://redis:6379
+      PORT: 4000
+      NODE_ENV: production
+    ports:
+      - "4000:4000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    # Reuses the image built by `api` instead of building twice.
+    build:
+      context: ./backend
+    image: artkingbit-backend:local
+    restart: unless-stopped
+    command: ["node", "dist/queue/worker.js"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      AI_WORKER_CONCURRENCY: 2
+    # The image's HEALTHCHECK probes /health, which only the API serves.
+    healthcheck:
+      disable: true
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  redis-data:

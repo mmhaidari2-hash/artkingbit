@@ -1,0 +1,23 @@
+{
+  "name": "artkingbit-root",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix dashboard install && npm --prefix extension install",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix dashboard run typecheck && npm --prefix extension run typecheck",
+    "lint": "npm --prefix backend run lint && npm --prefix dashboard run lint && npm --prefix extension run lint",
+    "test": "npm --prefix backend test",
+    "build:backend": "npm --prefix backend run build",
+    "build:dashboard": "npm --prefix dashboard run build",
+    "build:extension": "npm --prefix extension run build:chrome",
+    "build": "npm run build:backend && npm run build:dashboard && npm run build:extension",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:dashboard": "npm --prefix dashboard run dev",
+    "preview:dashboard": "npm --prefix dashboard run preview",
+    "env:dev": "node scripts/ensure-dev-env.js",
+    "manual:check": "node scripts/manual-check.js",
+    "worker": "npm --prefix backend run worker",
+    "seed": "npm --prefix backend run seed"
+  }
+}
