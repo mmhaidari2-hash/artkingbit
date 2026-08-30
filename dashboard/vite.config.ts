@@ -8,6 +8,7 @@ import { VitePWA } from 'vite-plugin-pwa';
  * instead of relying on this proxy.
  */
 const apiTarget = process.env.VITE_API_TARGET || 'http://127.0.0.1:4000';
+const pwaDev = process.env.SW_DEV === '1';
 
 const apiProxy = {
   '/api': {
@@ -22,21 +23,19 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: [
-        'icons/icon192.png',
-        'icons/icon512.png',
-        'icons/apple-touch-icon.png',
-        'sql-wasm.wasm'
-      ],
+      includeAssets: ['icons/icon192.png', 'icons/icon512.png', 'icons/apple-touch-icon.png'],
       manifest: {
+        id: '/',
         name: 'ArtKingBit Dashboard',
         short_name: 'ArtKingBit',
         description: 'AI jobs dashboard, offline manual records, and extension companion',
         theme_color: '#7c3aed',
         background_color: '#f6f8fb',
         display: 'standalone',
+        display_override: ['standalone', 'minimal-ui'],
         start_url: '/',
         scope: '/',
+        lang: 'en',
         icons: [
           { src: 'icons/icon192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -44,19 +43,42 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,wasm}'],
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        globIgnores: ['**/sql-wasm.wasm', '**/web3-*.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/api'),
             handler: 'NetworkOnly'
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('/sql-wasm.wasm'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'akb-sqlite-wasm',
+              expiration: {
+                maxEntries: 2,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              }
+            }
+          },
+          {
+            urlPattern: ({ url }) => /\/assets\/web3-.*\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'akb-web3',
+              expiration: {
+                maxEntries: 4,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              }
+            }
           }
-        ],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024
+        ]
       },
       devOptions: {
-        enabled: true,
+        enabled: pwaDev,
         type: 'module'
       }
     })
@@ -73,6 +95,25 @@ export default defineConfig({
   optimizeDeps: {
     include: ['buffer'],
     exclude: ['sql.js']
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/')) {
+            return 'react';
+          }
+          if (
+            id.includes('node_modules/ethers') ||
+            id.includes('node_modules/siwe') ||
+            id.includes('node_modules/@noble') ||
+            id.includes('node_modules/@scure')
+          ) {
+            return 'web3';
+          }
+        }
+      }
+    }
   },
   server: {
     port: 5173,

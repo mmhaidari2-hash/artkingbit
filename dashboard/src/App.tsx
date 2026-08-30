@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import JobList from './components/JobList';
-import LoginWeb3 from './components/LoginWeb3';
 import ManualRecords, { useManualRecords } from './components/ManualRecords';
 import InstallBar from './pwa/InstallBar';
 import api from './api';
+
+const LoginWeb3 = React.lazy(() => import('./components/LoginWeb3'));
 
 export default function App() {
   const [token, setToken] = useState<string | null>(null);
@@ -32,7 +33,9 @@ export default function App() {
           {token ? (
             <button onClick={handleLogout}>Logout</button>
           ) : (
-            <LoginWeb3 onLogin={handleLogin} />
+            <Suspense fallback={<button type="button" disabled>Loading wallet…</button>}>
+              <LoginWeb3 onLogin={handleLogin} />
+            </Suspense>
           )}
         </div>
       </header>

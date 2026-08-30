@@ -134,7 +134,10 @@ $bad.Headers['Access-Control-Allow-Origin']
 
 ```powershell
 npm run manual:check
+npm run loopback
 ```
+
+`loopback` همان مسیر localhost را برای PWA (manifest + `sw.js`) و فایل `content/bridge.js` اکستنشن هم چک می‌کند.
 
 ---
 

@@ -17,6 +17,7 @@
     "preview:dashboard": "npm --prefix dashboard run preview",
     "env:dev": "node scripts/ensure-dev-env.js",
     "manual:check": "node scripts/manual-check.js",
+    "loopback": "node scripts/loopback-bridge.js",
     "worker": "npm --prefix backend run worker",
     "seed": "npm --prefix backend run seed"
   }
