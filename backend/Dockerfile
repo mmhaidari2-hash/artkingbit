@@ -36,5 +36,5 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# The worker reuses this image with: command: node dist/queue/worker.js
-CMD ["node", "dist/index.js"]
+# Same image for API and worker. Set PROCESS_ROLE=worker on the worker service.
+CMD ["sh", "-c", "if [ \"$PROCESS_ROLE\" = \"worker\" ]; then node dist/queue/worker.js; else node dist/index.js; fi"]
